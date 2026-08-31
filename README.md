@@ -161,15 +161,11 @@ and **match (or beat) the reference implementations**:
 - **Flask** + vanilla JS + **Chart.js** (dashboard)
 - **pytest** (tests)
 
----
 
-## 📄 License
-
-MIT — see [LICENSE](LICENSE).
 
 ---
 
 ## Let's chat
 
-Built by **Zeyad Wael** — AI & Robotics MSc. More projects on
+Built by **Zeyad Kandil** — AI & Robotics MSc. More projects on
 [GitHub](https://github.com/ZJoker10).
