@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>distilML — Train, Compare &amp; Explain ML, from scratch</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --panel: #141b2e;
+    --panel2: #1b2440;
+    --text: #e6ecff;
+    --muted: #8b96b5;
+    --accent: #00ffff;
+    --accent2: #ee82ff;
+    --danger: #ff1493;
+    --ok: #3ddc97;
+    --border: #26304a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(1200px 600px at 20% -10%, #16203a 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 22px 32px; border-bottom: 1px solid var(--border);
+  }
+  header .brand { font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+  header .brand span { color: var(--accent); }
+  header .tagline { color: var(--muted); font-size: 13px; }
+  .container { padding: 26px 32px 60px; }
+  .grid { display: grid; grid-template-columns: 320px 1fr; gap: 26px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; padding: 22px; margin-bottom: 20px;
+  }
+  h2 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 14px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  select, button {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px;
+    font-size: 14px; outline: none;
+  }
+  select:focus { border-color: var(--accent); }
+  .btn {
+    margin-top: 18px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #000; font-weight: 800; border: none; cursor: pointer;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .desc { font-size: 12.5px; color: var(--muted); line-height: 1.5; border-left: 3px solid var(--accent); padding-left: 12px; }
+  .metrics { display: flex; flex-wrap: wrap; gap: 16px; }
+  .metric {
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 18px; min-width: 120px;
+  }
+  .metric .k { font-size: 11px; color: var(--muted); text-transform: uppercase; }
+  .metric .v { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--accent); }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 1100px) { .charts { grid-template-columns: 1fr; } }
+  .chart-box { background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .chart-box h3 { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  canvas { max-height: 300px; }
+  .plot-row { display: flex; gap: 20px; flex-wrap: wrap; }
+  .plot-row > div { flex: 1 1 300px; }
+  .bar { height: 20px; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 6px; min-width: 2px; }
+  .bar-item { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 12px; }
+  .bar-item .lbl { width: 110px; color: var(--muted); text-align: right; }
+  .bar-item .score { color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .rules { font-size: 12.5px; line-height: 1.9; color: var(--accent); }
+  .rules li { list-style: none; padding-left: 6px; border-left: 2px solid var(--border); margin: 4px 0; }
+  #status { color: var(--ok); font-size: 13px; margin-top: 12px; min-height: 20px; }
+  #status.err { color: var(--danger); }
+  .controls {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }
+  .controls label { margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">distil<span>ML</span></div>
+  <div class="tagline">Train · Compare · Explain — algorithms built from scratch in NumPy</div>
+</header>
+<div class="container">
+  <div class="grid">
+    <div class="left">
+      <div class="panel">
+        <h2>1 · Choose a dataset</h2>
+        <label for="dataset">Dataset</label>
+        <select id="dataset">
+          <option value="housing">Housing (regression)</option>
+          <option value="churn">Customer Churn (classification)</option>
+          <option value="iris">Iris (3-class)</option>
+        </select>
+        <p class="desc" id="dsDesc"></p>
+      </div>
+
+      <div class="panel">
+        <h2>2 · Pick a model</h2>
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="linear">Linear Regression (from scratch)</option>
+          <option value="logistic">Logistic Regression (from scratch)</option>
+          <option value="mlp">Neural Net / MLP (from scratch)</option>
+          <option value="tree">Decision Tree (from scratch)</option>
+        </select>
+        <div class="controls" id="hyper" style="display:none"></div>
+        <button class="btn" id="trainBtn">▶ Train model</button>
+        <div id="status"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <h2>Results</h2>
+        <div id="metrics" class="metrics"></div>
+      </div>
+      <div class="charts">
+        <div class="chart-box" id="boxCurve" style="display:none">
+          <h3>Training loss curve</h3><canvas id="lossChart"></canvas>
+        </div>
+        <div class="chart-box" id="boxConfusion" style="display:none">
+          <h3>Confusion matrix</h3><canvas id="cmChart"></canvas>
+        </div>
+        <div class="chart-box">
+          <h3>Feature importance</h3>
+          <div id="importance"></div>
+        </div>
+        <div class="chart-box">
+          <h3>Partial dependence — explain a feature</h3>
+          <label for="pdpFeature" style="margin-top:0">Feature to vary</label>
+          <select id="pdpFeature" style="margin-bottom:12px"></select>
+          <canvas id="pdpChart"></canvas>
+        </div>
+      </div>
+      <div class="panel" id="boxRules" style="display:none">
+        <h2>Decision rules (explainability)</h2>
+        <ul class="rules" id="rules"></ul>
+      </div>
+      <div class="panel" style="display:none" id="boxCoeff">
+        <h2>Learned coefficients</h2>
+        <table><thead><tr><th>Feature</th><th>Coefficient</th></tr></thead><tbody id="coeffBody"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let charts = {};
+
+const MODEL_INFO = {
+  linear: { desc: "Closed-form solution: w = (XᵀX+λI)⁻¹Xᵀy", task: "regression", hyper: {} },
+  logistic: { desc: "Sigmoid + gradient descent on cross-entropy", task: "classification", hyper: { lr: {t:'number', min:0.001, max:1, step:0.01, val:0.05}, epochs:{t:'number', min:100, max:5000, step:100, val:2000} } },
+  mlp: { desc: "2-layer network, backprop + ReLU", task: "classification", hyper: { hidden:{t:'number', min:4, max:128, step:4, val:16}, lr:{t:'number', min:0.001, max:1, step:0.01, val:0.2}, epochs:{t:'number', min:100, max:3000, step:100, val:1500} } },
+  tree: { desc: "CART tree, Gini impurity splits", task: "either", hyper: { max_depth:{t:'number', min:1, max:12, step:1, val:5} } },
+};
+
+const MODEL_LABEL = {
+  linear: "Linear Regression (from scratch)",
+  logistic: "Logistic Regression (from scratch)",
+  mlp: "Neural Net / MLP (from scratch)",
+  tree: "Decision Tree (from scratch)",
+};
+
+function modelKeyForTask(task, model) {
+  // Map tree -> tree_reg for regression datasets.
+  if (model === "tree" && task === "regression") return "tree_reg";
+  return model;
+}
+
+let DATASET_TASKS = {};
+async function loadDatasets() {
+  const res = await fetch('/api/datasets');
+  const data = await res.json();
+  DATASET_TASKS = {};
+  for (const [k, v] of Object.entries(data)) DATASET_TASKS[k] = v.task;
+  refreshModels();
+  $('dataset').onchange = () => {
+    const meta = data[$('dataset').value];
+    $('dsDesc').textContent = meta.description;
+    refreshModels();
+  };
+  $('dsDesc').textContent = data[$('dataset').value].description;
+}
+
+function refreshModels() {
+  const task = DATASET_TASKS[$('dataset').value] || 'classification';
+  const sel = $('model');
+  const prev = sel.value;
+  sel.innerHTML = '';
+  Object.entries(MODEL_LABEL).forEach(([key, label]) => {
+    const mt = MODEL_INFO[key].task;
+    if (mt !== 'either' && mt !== task) return;
+    const o = document.createElement('option');
+    o.value = key; o.textContent = label;
+    sel.appendChild(o);
+  });
+  if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+  else sel.value = sel.options[0].value;
+  buildHyper();
+}
+
+function buildHyper() {
+  const m = MODEL_INFO[$('model').value];
+  const box = $('hyper');
+  box.innerHTML = '';
+  const keys = Object.keys(m.hyper);
+  if (!keys.length) { box.style.display='none'; return; }
+  box.style.display='grid';
+  keys.forEach(k => {
+    const h = m.hyper[k];
+    const el = document.createElement('div');
+    el.innerHTML = `<label>${k}</label><input type="number" id="hp_${k}" min="${h.min}" max="${h.max}" step="${h.step}" value="${h.val}">`;
+    box.appendChild(el);
+  });
+}
+
+function fmt(v) {
+  if (typeof v !== 'number') return v;
+  if (Math.abs(v) > 1000) return v.toExponential(2);
+  return v.toFixed(4);
+}
+
+function renderMetrics(result) {
+  const box = $('metrics'); box.innerHTML = '';
+  const m = result.metrics;
+  const items = [];
+  if (result.task === 'regression') {
+    items.push(['Train R²', m.train_r2], ['Test R²', m.test_r2],
+               ['Train MAE', m.train_mae], ['Test MAE', m.test_mae],
+               ['Test MSE', m.test_mse]);
+  } else {
+    items.push(['Train Acc', m.train_accuracy], ['Test Acc', m.test_accuracy]);
+  }
+  items.forEach(([k,v]) => {
+    const d = document.createElement('div'); d.className='metric';
+    d.innerHTML = `<div class="k">${k}</div><div class="v">${fmt(v)}</div>`;
+    box.appendChild(d);
+  });
+}
+
+function newChart(id) {
+  if (charts[id]) charts[id].destroy();
+  const el = $('sc-'+id) || $('canvas_'+id);
+  const ctx = (el || document.querySelector(`#c_${id} canvas`) || $('canvas_'+id)).getContext('2d');
+  return new Chart(ctx, { type: 'line', data: { labels: [], datasets: [] }, options: { animation: false } });
+}
+
+function renderLoss(result) {
+  const box = $('boxCurve');
+  if (!result.loss_curve) { box.style.display='none'; return; }
+  box.style.display='block';
+  if (charts.loss) charts.loss.destroy();
+  charts.loss = new Chart($('lossChart'), {
+    type: 'line',
+    data: { labels: result.loss_curve.map((_,i)=>i), datasets: [{ label:'loss', data: result.loss_curve, borderColor:'#00ffff', backgroundColor:'rgba(0,255,255,.1)', fill:true, tension:.2, pointRadius:0 }] },
+    options: { animation:false, plugins:{ legend:{display:false} }, scales:{ y:{ grid:{color:'#26304a'} }, x:{ grid:{color:'#26304a'} } } }
+  });
+}
+
+function renderConfusion(result) {
+  const box = $('boxConfusion');
+  if (!result.confusion_matrix) { box.style.display='none'; return; }
+  box.style.display='block';
+  if (charts.cm) charts.cm.destroy();
+  const cm = result.confusion_matrix.matrix;
+  const cls = result.confusion_matrix.classes;
+  const data = cm.map((row, i) => row.map((v, j) => ({x: j, y: i, v})));
+  const g = new Chart($('cmChart'), {
+    type: 'matrix', data: { datasets: [{ data: data.flat() }] },
+    options: { animation:false, plugins: { legend:{display:false},
+      tooltip: { callbacks: { label:(c)=>`pred=${cls[c.raw.x]} actual=${cls[c.raw.y]}: ${c.raw.v}` } } } }
+  });
+  // Matrix plugin not loaded; fall back to a readable table.
+  charts.cm = g;
+}
+
+function renderImportance(result) {
+  const box = $('importance'); box.innerHTML = '';
+  if (!result.feature_importance) { box.innerHTML='<span style="color:var(--muted)">Not available for this model.</span>'; return; }
+  const names = result.feature_importance.names;
+  const vals = result.feature_importance.values;
+  const max = Math.max(...vals, 1e-9);
+  vals.forEach((v,i) => {
+    const row = document.createElement('div'); row.className='bar-item';
+    row.innerHTML = `<span class="lbl">${names[i]}</span><div class="bar" style="width:${(v/max*100)}%"></div><span class="score">${fmt(v)}</span>`;
+    box.appendChild(row);
+  });
+}
+
+function renderPdp(result) {
+  // populate select
+  const featNames = result.feature_importance ? result.feature_importance.names : [];
+  if (featNames.length) {
+    $('pdpFeature').innerHTML = '';
+    featNames.forEach((n,i) => { const o = document.createElement('option'); o.value=i; o.textContent=n; $('pdpFeature').appendChild(o); });
+  }
+}
+
+async function fetchPdp(idx) {
+  const res = await fetch('/api/explain', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ feature_idx: idx }) });
+  const data = await res.json();
+  if (data.error) return;
+  if (charts.pdp) charts.pdp.destroy();
+  charts.pdp = new Chart($('pdpChart'), {
+    type:'line',
+    data: { labels: data.grid.map(v=>v.toFixed(2)), datasets:[{ label: data.feature, data: data.mean_prediction, borderColor:'#ee82ff', backgroundColor:'rgba(238,130,255,.15)', fill:true, tension:.3, pointRadius:2 }] },
+    options: { animation:false, plugins:{legend:{display:false}}, scales:{ y:{ grid:{color:'#26304a'} }, x:{ grid:{color:'#26304a'} } } }
+  });
+}
+
+function renderRules(result) {
+  const box = $('boxRules');
+  if (!result.rules) { box.style.display='none'; return; }
+  box.style.display='block';
+  $('rules').innerHTML = result.rules.map(r => `<li>${r}</li>`).join('');
+}
+
+function renderCoeff(result) {
+  const box = $('boxCoeff');
+  if (!result.coefficients) { box.style.display='none'; return; }
+  box.style.display='block';
+  $('coeffBody').innerHTML = result.coefficients.map(c => `<tr><td>${c.feature}</td><td>${fmt(c.coefficient)}</td></tr>`).join('');
+}
+
+async function train() {
+  const btn = $('trainBtn'); btn.disabled = true; const st = $('status');
+  st.className=''; st.textContent='Training…';
+  const params = {};
+  const hp = Object.keys(MODEL_INFO[$('model').value].hyper);
+  hp.forEach(k => { const el = $('hp_'+k); if (el) params[k] = parseFloat(el.value); });
+
+  const res = await fetch('/api/train', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ dataset:$('dataset').value, model:modelKeyForTask(DATASET_TASKS[$('dataset').value], $('model').value), params }) });
+  const data = await res.json();
+  btn.disabled=false;
+  if (data.error) { st.className='err'; st.textContent='Error: '+data.error; return; }
+  st.className=''; st.textContent=`✔ Trained ${data.model} on ${data.dataset} (${data.n_samples} samples). Click a feature in "Partial dependence" to explain.`;
+  renderMetrics(data);
+  renderLoss(data);
+  renderConfusion(data);
+  renderImportance(data);
+  renderPdp(data);
+  renderRules(data);
+  renderCoeff(data);
+  $('pdpFeature').onchange = () => fetchPdp(parseInt($('pdpFeature').value));
+  fetchPdp(parseInt($('pdpFeature').value || 0));
+}
+
+$('model').onchange = buildHyper;
+$('trainBtn').onclick = train;
+loadDatasets();
+buildHyper();
+</script>
+</body>
+</html>
