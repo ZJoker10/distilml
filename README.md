@@ -1,5 +1,7 @@
 # distilML
 
+[![CI](https://github.com/ZJoker10/distilml/actions/workflows/ci.yml/badge.svg)](https://github.com/ZJoker10/distilml/actions/workflows/ci.yml)
+
 **Train, compare & explain machine learning models — built from scratch in NumPy.**
 
 An interactive ML experimentation platform where the core algorithms are
